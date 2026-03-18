@@ -1,10 +1,10 @@
 // script.js
+
 const canvas = document.getElementById("tetris");
 const ctx = canvas.getContext("2d");
 const scoreEl = document.getElementById("score");
-const progressBar = document.getElementById("progress-bar");
-
-ctx.scale(20, 20);
+const aliveTimerEl = document.getElementById("alive-timer");
+const aliveBtn = document.querySelector(".preview-box");
 
 const colors = [
   null,
@@ -71,6 +71,8 @@ function createPiece(type) {
 }
 
 function drawMatrix(matrix, offset) {
+  ctx.save();
+  ctx.scale(20, 20); // escalamos solo piezas
   matrix.forEach((row, y) => {
     row.forEach((value, x) => {
       if (value !== 0) {
@@ -79,6 +81,7 @@ function drawMatrix(matrix, offset) {
       }
     });
   });
+  ctx.restore();
 }
 
 function merge(arena, player) {
@@ -108,6 +111,40 @@ function rotate(matrix) {
 }
 
 let gameOver = false;
+let dropInterval = 1000;
+let dropCounter = 0;
+let lastTime = 0;
+
+function randomInterval() {
+  return Math.random() * (420000 - 3000) + 3000;
+}
+
+let waitingForNextPiece = false;
+
+// Alive button
+let lastAliveClick = Date.now();
+const ALIVE_LIMIT = 30000;
+
+if (aliveBtn) {
+  aliveBtn.addEventListener("click", () => {
+    lastAliveClick = Date.now();
+    updateAliveTimer();
+    aliveBtn.style.background = "#39ff14";
+    setTimeout(() => {
+      aliveBtn.style.background = "#c8facc";
+    }, 200);
+  });
+}
+
+function updateAliveTimer() {
+  const elapsed = Date.now() - lastAliveClick;
+  const remaining = Math.max(0, ALIVE_LIMIT - elapsed);
+  const seconds = Math.ceil(remaining / 1000);
+  aliveTimerEl.innerText = seconds + " SECONDS...";
+  aliveTimerEl.style.color =
+    seconds <= 5 ? "red" : seconds <= 10 ? "yellow" : "#c8facc";
+  if (remaining <= 0) gameOver = true;
+}
 
 function playerReset() {
   const pieces = "TJLOSZI";
@@ -117,37 +154,66 @@ function playerReset() {
   player.pos.y = 0;
   player.pos.x =
     Math.floor(arena[0].length / 2) - Math.floor(player.matrix[0].length / 2);
+  if (collide(arena, player)) gameOver = true;
+}
 
-  if (collide(arena, player)) {
-    arena.forEach((row) => row.fill(0));
-    player.score = 0;
-    updateScore();
-  }
+function spawnNextPieceWithDelay() {
+  waitingForNextPiece = true;
+  const delay = randomInterval();
+  setTimeout(() => {
+    playerReset();
+    waitingForNextPiece = false;
+  }, delay);
 }
 
 function playerDrop() {
-  if (gameOver) return;
-
+  if (gameOver || waitingForNextPiece) return;
   player.pos.y++;
   if (collide(arena, player)) {
     player.pos.y--;
     merge(arena, player);
     arenaSweep();
-    playerReset();
     updateScore();
+    spawnNextPieceWithDelay();
   }
   dropCounter = 0;
 }
 
 function playerMove(dir) {
+  if (gameOver || waitingForNextPiece) return;
   player.pos.x += dir;
   if (collide(arena, player)) player.pos.x -= dir;
 }
 
 function playerRotate() {
-  const pos = player.pos.x;
+  if (gameOver || waitingForNextPiece) return;
+
+  const posXBefore = player.pos.x;
+  const matrixBefore = player.matrix;
+
   player.matrix = rotate(player.matrix);
-  if (collide(arena, player)) player.pos.x = pos;
+
+  // Wall kick simple: mover a la izquierda o derecha si está fuera
+  let offset = 0;
+  let canMove = true;
+  while (collide(arena, player)) {
+    offset++;
+    // intentar mover a la derecha
+    player.pos.x += offset;
+    if (!collide(arena, player)) break;
+
+    // intentar mover a la izquierda
+    player.pos.x = posXBefore - offset;
+    if (!collide(arena, player)) break;
+
+    // si no cabe ni izquierda ni derecha, cancelar rotación
+    if (offset > player.matrix[0].length) {
+      player.matrix = matrixBefore;
+      player.pos.x = posXBefore;
+      canMove = false;
+      break;
+    }
+  }
 }
 
 function arenaSweep() {
@@ -159,77 +225,85 @@ function arenaSweep() {
         break;
       }
     }
-
     if (full) {
       const row = arena.splice(y, 1)[0].fill(0);
       arena.unshift(row);
       y++;
-      player.score += 50; // 👈 50 puntos por línea
+      player.score += 50;
     }
   }
 }
 
 function updateScore() {
   scoreEl.innerText = player.score;
-
-  // actualizar barra
-  const progress = Math.min(player.score / 500, 1);
-  progressBar.style.height = progress * 100 + "%";
-
-  if (player.score >= 500) {
-    gameOver = true;
-  }
+  if (player.score >= 500) gameOver = true;
 }
 
+// Draw canvas
 function draw() {
+  // Fondo
   ctx.fillStyle = "#001a00";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
+  // Dibujar arena y pieza
   drawMatrix(arena, { x: 0, y: 0 });
-  drawMatrix(player.matrix, player.pos);
+  if (player.matrix) drawMatrix(player.matrix, player.pos);
 
+  // Game over
   if (gameOver) {
     ctx.fillStyle = "rgba(0,0,0,0.7)";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-
     ctx.fillStyle = "#00ff66";
-    ctx.font = "1px Arial";
-    ctx.fillText("You've become an algae", 1, 10);
+    ctx.font = `${canvas.width / 20}px Silkscreen`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.shadowColor = "#00ff66";
+    ctx.shadowBlur = 15;
+    ctx.fillText(
+      "Oh No! Your algae is dead!!",
+      canvas.width / 2,
+      canvas.height / 2,
+    );
   }
 }
-
-let dropCounter = 0;
-let dropInterval = 1000;
-let lastTime = 0;
 
 function update(time = 0) {
   const deltaTime = time - lastTime;
   lastTime = time;
-
-  if (!gameOver) {
+  if (!gameOver && !waitingForNextPiece) {
     dropCounter += deltaTime;
     if (dropCounter > dropInterval) playerDrop();
   }
-
+  if (!gameOver) updateAliveTimer();
   draw();
   requestAnimationFrame(update);
 }
 
-document.addEventListener("keydown", (event) => {
-  if (event.key === "ArrowLeft") playerMove(-1);
-  else if (event.key === "ArrowRight") playerMove(1);
-  else if (event.key === "ArrowDown") playerDrop();
-  else if (event.key === "ArrowUp") playerRotate();
+// Teclado
+document.addEventListener("keydown", (e) => {
+  switch (e.key) {
+    case "ArrowLeft":
+      playerMove(-1);
+      break;
+    case "ArrowRight":
+      playerMove(1);
+      break;
+    case "ArrowDown":
+      playerDrop();
+      break;
+    case "ArrowUp":
+      playerRotate();
+      break;
+  }
 });
 
+// Arena y jugador
 const arena = createMatrix(12, 20);
+const player = { pos: { x: 0, y: 0 }, matrix: null, score: 0 };
 
-const player = {
-  pos: { x: 0, y: 0 },
-  matrix: null,
-  score: 0,
-};
-
-playerReset();
-updateScore();
-update();
+// Cargar fuente Silkscreen y empezar juego
+document.fonts.load('20px "Silkscreen"').then(() => {
+  playerReset();
+  updateScore();
+  update();
+});

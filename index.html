@@ -1,28 +1,45 @@
-<!-- index.html -->
 <!doctype html>
-<html lang="es">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Tetris Verde</title>
+    <title>Document</title>
     <link rel="stylesheet" href="styles.css" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Silkscreen&display=swap"
+      rel="stylesheet"
+    />
+    <script src="script.js" defer></script>
   </head>
   <body>
-    <div class="game-container">
+    <div class="container">
       <canvas id="tetris" width="240" height="400"></canvas>
 
-      <div class="side">
-        <div class="info">
-          <h1>Tetris Verde</h1>
-          <p>Puntos: <span id="score">0</span></p>
+      <div class="ui">
+        <h1 class="title">NEXT MOVE</h1>
+        <p class="loading">LOADING...</p>
+
+        <div class="preview-box">
+          <div class="preview-inner"></div>
         </div>
 
-        <div class="progress-container">
-          <div id="progress-bar"></div>
+        <p class="warning">DON'T LET ME DOWN!</p>
+        <p id="alive-timer" class="timer">30 SECONDS...</p>
+
+        <div class="bottom">
+          <div class="progress-container">
+            <div id="progress-bar"></div>
+          </div>
+          <div>
+            <p>LEVEL</p>
+            <p id="level">1</p>
+          </div>
+          <div>
+            <p>SCORE</p>
+            <p id="score">0</p>
+          </div>
         </div>
       </div>
     </div>
-
-    <script src="script.js"></script>
   </body>
 </html>
