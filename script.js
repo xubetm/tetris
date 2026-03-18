@@ -194,7 +194,7 @@ function draw() {
 
     ctx.fillStyle = "#00ff66";
     ctx.font = "1px Arial";
-    ctx.fillText("You have become a real algae", 1, 10);
+    ctx.fillText("You've become an algae", 1, 10);
   }
 }
 
